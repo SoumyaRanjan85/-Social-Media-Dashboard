@@ -1,0 +1,137 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                 String          @id @default(uuid())
+  email              String          @unique
+  password           String
+  role               String          @default("USER")
+  isVerified         Boolean         @default(false)
+  verificationToken  String?
+  status             String          @default("ACTIVE") // ACTIVE, SUSPENDED
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  profile            Profile?
+  socialAccounts     SocialAccount[]
+  posts              Post[]
+  notifications      Notification[]
+  reports            Report[]
+  activityLogs       ActivityLog[]
+}
+
+model Profile {
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio                  String?
+  avatar               String?
+  phone                String?
+  company              String?
+  timezone             String   @default("UTC")
+  theme                String   @default("dark") // dark, light
+  notificationSettings Json?    // { emailAlerts: true, inAppAlerts: true, failedAlerts: true, weeklyReport: true }
+}
+
+model SocialAccount {
+  id           String      @id @default(uuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform     String
+  username     String
+  accountName  String
+  avatar       String?
+  accessToken  String
+  refreshToken String?
+  expiresAt    DateTime?
+  isConnected  Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  followers    Followers[]
+}
+
+model Post {
+  id            String         @id @default(uuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content       String
+  mediaUrls     Json           @default("[]") // array of string URLs
+  platforms     Json           @default("[]") // array of platforms: ["TWITTER", "FACEBOOK", etc]
+  status        String         @default("DRAFT")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  scheduledPost ScheduledPost?
+  analytics     Analytics[]
+}
+
+model ScheduledPost {
+  id             String    @id @default(uuid())
+  postId         String    @unique
+  post           Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  scheduledAt    DateTime
+  isPublished    Boolean   @default(false)
+  failedAttempts Int       @default(0)
+  errorMessage   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Analytics {
+  id          String   @id @default(uuid())
+  postId      String
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  impressions Int      @default(0)
+  reach       Int      @default(0)
+  engagement  Int      @default(0)
+  likes       Int      @default(0)
+  comments    Int      @default(0)
+  shares      Int      @default(0)
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+}
+
+model Followers {
+  id              String        @id @default(uuid())
+  socialAccountId String
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  count           Int           @default(0)
+  date            DateTime      @default(now())
+  createdAt       DateTime      @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO, SUCCESS, FAILED, WARNING
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  fileUrl     String
+  format      String   @default("PDF") // PDF, CSV
+  createdAt   DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
